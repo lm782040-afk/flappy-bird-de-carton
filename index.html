@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>flappy bird de carton</title>
+<style>
+    body {
+        margin: 0;
+        overflow: hidden;
+        background: rgb(0, 0, 0);
+    }
+    canvas {
+        display: block;
+        margin: auto;
+        background: #70c5ce;
+    }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+// AUDIO (FUNCIONA SIEMPRE)
+let audioCtx;
+
+function playBeep(freq, duration) {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.frequency.value = freq;
+    osc.start();
+
+    gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+    osc.stop(audioCtx.currentTime + duration);
+}
+
+// Bird
+let bird = {
+    x: 80,
+    y: 200,
+    radius: 12,
+    gravity: 0.6,
+    lift: -10,
+    velocity: 0
+};
+
+// Pipes
+let pipes = [];
+let frame = 0;
+let score = 0;
+let speed = 2;
+
+// Estado
+let gameState = "start";
+
+// Control
+function flap() {
+    if (gameState === "start") {
+        gameState = "playing";
+    } else if (gameState === "gameover") {
+        resetGame();
+        gameState = "playing";
+    }
+
+    bird.velocity = bird.lift;
+    playBeep(600, 0.1);
+}
+
+document.addEventListener("keydown", flap);
+document.addEventListener("click", flap);
+
+// Update
+function update() {
+    if (gameState !== "playing") return;
+
+    bird.velocity += bird.gravity;
+    bird.y += bird.velocity;
+
+    // Rebote
+    if (bird.y < 0) {
+        bird.y = 0;
+        bird.velocity *= -0.5;
+    }
+
+    if (bird.y + bird.radius > canvas.height) {
+        bird.y = canvas.height - bird.radius;
+        bird.velocity *= -0.5;
+    }
+
+    // Tubos
+    if (frame % 90 === 0) {
+        let gap = 140 - score * 2; // dificultad
+        let top = Math.random() * 300;
+
+        pipes.push({
+            x: canvas.width,
+            top: top,
+            bottom: top + gap,
+            width: 50,
+            passed: false
+        });
+    }
+
+    pipes.forEach(pipe => {
+        pipe.x -= speed;
+
+        // Colisión
+        if (
+            bird.x + bird.radius > pipe.x &&
+            bird.x - bird.radius < pipe.x + pipe.width &&
+            (bird.y - bird.radius < pipe.top || bird.y + bird.radius > pipe.bottom)
+        ) {
+            gameState = "gameover";
+            playBeep(200, 0.3);
+        }
+
+        // Puntaje
+        if (!pipe.passed && pipe.x + pipe.width < bird.x) {
+            score++;
+            pipe.passed = true;
+            playBeep(1000, 0.1);
+
+            if (score % 5 === 0) speed += 0.3;
+        }
+    });
+
+    frame++;
+}
+
+// Draw
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Fondo animado
+    ctx.fillStyle = "#70c5ce";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Bird
+    ctx.beginPath();
+    ctx.arc(bird.x, bird.y, bird.radius, 0, Math.PI * 2);
+    ctx.fillStyle = "yellow";
+    ctx.fill();
+
+    // Pipes
+    ctx.fillStyle = "green";
+    pipes.forEach(pipe => {
+        ctx.fillRect(pipe.x, 0, pipe.width, pipe.top);
+        ctx.fillRect(pipe.x, pipe.bottom, pipe.width, canvas.height);
+    });
+
+    // Score
+    ctx.fillStyle = "black";
+    ctx.font = "20px Arial";
+    ctx.fillText("Puntos: " + score, 10, 30);
+
+    // Pantallas
+    if (gameState === "start") {
+        ctx.font = "30px Arial";
+        ctx.fillText("CLICK PARA JUGAR", 60, 300);
+    }
+
+    if (gameState === "gameover") {
+        ctx.font = "30px Arial";
+        ctx.fillText("GAME OVER", 110, 250);
+        ctx.font = "20px Arial";
+        ctx.fillText("Click para reiniciar", 90, 300);
+    }
+}
+
+// Reset
+function resetGame() {
+    bird.y = 200;
+    bird.velocity = 0;
+    pipes = [];
+    score = 0;
+    speed = 2;
+}
+
+// Loop
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+
+</body>
+</html> 
